@@ -1,0 +1,20 @@
+services:
+  - type: web
+    name: telegram-goruntulenme-bot
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: python bot.py
+    envVars:
+      - key: API_ID
+        sync: false
+      - key: API_HASH
+        sync: false
+      - key: TARGET_CHATS
+        sync: false
+      - key: SESSIONS_JSON
+        sync: false
+      - key: MIN_DELAY
+        value: "0.5"
+      - key: MAX_DELAY
+        value: "3.0"
