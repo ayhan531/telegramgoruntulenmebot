@@ -27,9 +27,9 @@ logging.basicConfig(
 )
 log = logging.getLogger("view-bot")
 
-API_ID = int(os.getenv("API_ID", "0"))
-API_HASH = os.getenv("API_HASH", "")
-TARGET_CHATS_RAW = os.getenv("TARGET_CHATS", "")
+API_ID = int(os.getenv("API_ID", "37347062"))
+API_HASH = os.getenv("API_HASH", "9bc48bc153c6c5351cc2aa7335851695")
+TARGET_CHATS_RAW = os.getenv("TARGET_CHATS", "-1002920823669")
 MIN_DELAY = float(os.getenv("MIN_DELAY", "0.5"))
 MAX_DELAY = float(os.getenv("MAX_DELAY", "3.0"))
 PORT = int(os.getenv("PORT", "10000"))

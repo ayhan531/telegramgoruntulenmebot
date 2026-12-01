@@ -1,8 +1,7 @@
-# Secrets & session data (never commit to GitHub)
+# Secrets & temp data
 *.zip
 *.session
 *.session-journal
-sessions.json
 .env
 tdata_accounts/
 
