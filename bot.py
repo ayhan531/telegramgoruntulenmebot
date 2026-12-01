@@ -143,22 +143,51 @@ async def main() -> None:
         await asyncio.Event().wait()
         return
 
-    listener_phone, listener = clients[0]
-    log.info(f"Using [{listener_phone}] as update listener for: {target_chats}")
+    # Find a client that has access to the target chat(s) and poll for new messages
+    async def poll_chat(chat_id: int | str) -> None:
+        watcher = None
+        entity = None
+        for phone, c in clients:
+            try:
+                await c.get_dialogs(limit=50)
+                entity = await c.get_entity(chat_id)
+                watcher = (phone, c)
+                log.info(f"Watching {chat_id} using [{phone}]")
+                break
+            except Exception:
+                continue
 
-    @listener.on(events.NewMessage(chats=target_chats))
-    async def on_new_message(event: events.NewMessage.Event) -> None:
-        chat_id = event.chat_id
-        msg_id = event.message.id
-        stats["messages_processed"] += 1
-        log.info(f"New message chat={chat_id} msg_id={msg_id} -> boosting across {len(clients)} accounts")
-        tasks = [
-            boost_view_for_client(c, phone, chat_id, msg_id)
-            for phone, c in clients
-        ]
-        asyncio.gather(*tasks, return_exceptions=True)
+        if not watcher or not entity:
+            log.error(f"No connected account has access to {chat_id}!")
+            return
 
-    await listener.run_until_disconnected()
+        _phone, w_client = watcher
+        seen_ids: set[int] = set()
+        try:
+            initial = await w_client.get_messages(entity, limit=5)
+            for m in initial:
+                seen_ids.add(m.id)
+        except Exception as exc:
+            log.warning(f"Initial fetch failed for {chat_id}: {exc}")
+
+        while True:
+            await asyncio.sleep(4)
+            try:
+                msgs = await w_client.get_messages(entity, limit=5)
+                for m in reversed(msgs):
+                    if m.id not in seen_ids:
+                        seen_ids.add(m.id)
+                        stats["messages_processed"] += 1
+                        log.info(f"New message chat={chat_id} msg_id={m.id} -> boosting across {len(clients)} accounts")
+                        tasks = [
+                            boost_view_for_client(c, phone, chat_id, m.id)
+                            for phone, c in clients
+                        ]
+                        asyncio.create_task(asyncio.gather(*tasks, return_exceptions=True))
+            except Exception as exc:
+                log.warning(f"Poll error for {chat_id}: {exc}")
+
+    await asyncio.gather(*(poll_chat(c) for c in target_chats))
 
 
 if __name__ == "__main__":
