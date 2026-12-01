@@ -15,9 +15,9 @@ from pathlib import Path
 from aiohttp import web
 from dotenv import load_dotenv
 from telethon import TelegramClient, events
-from telethon.errors import FloodWaitError
+from telethon.errors import FloodWaitError, UserAlreadyParticipantError
 from telethon.sessions import StringSession
-from telethon.tl.functions.messages import GetMessagesViewsRequest
+from telethon.tl.functions.messages import GetMessagesViewsRequest, ImportChatInviteRequest
 
 load_dotenv()
 
@@ -30,6 +30,7 @@ log = logging.getLogger("view-bot")
 API_ID = int(os.getenv("API_ID", "37347062"))
 API_HASH = os.getenv("API_HASH", "9bc48bc153c6c5351cc2aa7335851695")
 TARGET_CHATS_RAW = os.getenv("TARGET_CHATS", "-5548932047")
+INVITE_HASH = os.getenv("INVITE_HASH", "JjusJvTOszZhYTk0")
 MIN_DELAY = float(os.getenv("MIN_DELAY", "0.5"))
 MAX_DELAY = float(os.getenv("MAX_DELAY", "3.0"))
 PORT = int(os.getenv("PORT", "10000"))
@@ -132,6 +133,21 @@ async def main() -> None:
     log.info(f"Connected {len(clients)}/{len(sessions)} accounts.")
 
     await start_http_server()
+
+    if INVITE_HASH and clients:
+        log.info(f"Ensuring {len(clients)} accounts are joined via invite hash...")
+        for phone, c in clients:
+            try:
+                await c(ImportChatInviteRequest(INVITE_HASH))
+                log.info(f"[{phone}] Joined target chat")
+                await asyncio.sleep(random.uniform(1.0, 2.5))
+            except UserAlreadyParticipantError:
+                pass
+            except FloodWaitError as fw:
+                log.warning(f"[{phone}] Join FloodWait {fw.seconds}s")
+                await asyncio.sleep(fw.seconds + 1)
+            except Exception as exc:
+                log.warning(f"[{phone}] Join error: {exc}")
 
     if not clients:
         log.error("No active clients available. Keeping HTTP server alive.")
