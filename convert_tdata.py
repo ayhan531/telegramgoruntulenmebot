@@ -10,9 +10,17 @@ import os
 import zipfile
 from pathlib import Path
 
-from opentele.api import UseCurrentSession
 from opentele.td import TDesktop
+from telethon.crypto import AuthKey
 from telethon.sessions import StringSession
+
+DC_IPS = {
+    1: "149.154.175.53",
+    2: "149.154.167.51",
+    3: "149.154.175.100",
+    4: "149.154.167.91",
+    5: "91.108.56.130",
+}
 
 ZIP_PATH = Path("50tr20kasim.zip")
 TDATA_ROOT = Path("tdata_accounts")
@@ -36,22 +44,22 @@ async def convert_one(phone_dir: Path) -> dict | None:
         return None
     try:
         tdesk = TDesktop(str(tdata_path))
-        if not tdesk.isLoaded():
+        if not tdesk.isLoaded() or not tdesk.mainAccount:
             print(f"[SKIP] {phone_dir.name}: tdata not loaded")
             return None
-        client = await tdesk.ToTelethon(session=StringSession(), flag=UseCurrentSession)
-        await client.connect()
-        if not await client.is_user_authorized():
-            print(f"[SKIP] {phone_dir.name}: not authorized")
-            await client.disconnect()
+        acc = tdesk.mainAccount
+        dc_id = acc.MainDcId
+        if not acc.authKey or dc_id not in DC_IPS:
+            print(f"[SKIP] {phone_dir.name}: missing authKey or unknown DC {dc_id}")
             return None
-        me = await client.get_me()
-        session_str = client.session.save()
-        await client.disconnect()
-        print(f"[OK] {phone_dir.name} -> id={me.id}")
+        session = StringSession()
+        session.set_dc(dc_id, DC_IPS[dc_id], 443)
+        session.auth_key = AuthKey(data=acc.authKey.key)
+        session_str = session.save()
+        print(f"[OK] {phone_dir.name} -> dc={dc_id}, uid={acc.UserId}")
         return {
             "phone": phone_dir.name,
-            "user_id": me.id,
+            "user_id": acc.UserId,
             "session": session_str,
         }
     except Exception as exc:
